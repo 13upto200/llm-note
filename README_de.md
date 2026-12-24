@@ -29,7 +29,7 @@
 3. [Visuelle Systemarchitektur & Datenfluss](#3-visuelle-systemarchitektur)
 4. [Sequenzdiagramm: Notiz- & Transfer-Lebenszyklus](#4-sequenzdiagramm-notiz--und-transfer-lebenszyklus)
 5. [Zielgruppen & High-Intent Suchbegriffe](#5-zielgruppen--suchbegriffe)
-6. [Vergleichsmatrix gegenüber Alternativen](#6-vergleichsmatrix-gegenueber-alternativen)
+6. [Eigenschaften im Überblick](#6-vergleichsmatrix-gegenueber-alternativen)
 7. [Governance & Implementierungshinweise](#7-governance--laufzeit-invarianten)
 8. [Lokale Denkarium-Weboberfläche](#8-lokale-denkarium-weboberflaeche)
 9. [CLI-Befehlsreferenz & Praxisbeispiele](#9-cli-befehlsreferenz--beispiele)
@@ -232,11 +232,6 @@ sequenceDiagram
 | `[PERSONA-03]` | **Desktop-KI-Assistenten-Nutzer** | Schnelle visuelle Gedankenübersicht ohne Node/Electron | Integrierte Loopback Denkarium-Oberfläche (`127.0.0.1`) |
 | `[PERSONA-04]` | **Open-Science-Forscher** | In Git versionierbare, auditierbare Notizen & Logbücher | Text-Dateien und standardkonforme SQLite-Einzeldateien |
 
-### Relevante Suchbegriffe
-
-- **Deutsch**: `lokaler KI Agenten Notizspeicher`, `autonomes Agenten Gedächtnis ohne Cloud`, `datenschutzkonformer Notizblock offline`, `Agenten Denkarium Browser UI`, `einfaches LLM Logbuch Python`.
-- **Englisch**: `local-first LLM notes`, `SQLite note store for agents`, `agent notebook CLI`, `private AI notebook`, `zero-dependency agent memory python`, `Denkarium agent thought browser`.
-
 ---
 
 <a id="sec-06"></a>
@@ -244,20 +239,20 @@ sequenceDiagram
 <a id="comparative-matrix-vs-alternatives"></a>
 <a id="6-vergleichsmatrix-gegenueber-alternativen"></a>
 <a id="vergleichsmatrix-gegenueber-alternativen"></a>
-## 6. Vergleichsmatrix gegenüber Alternativen
+## 6. Eigenschaften im Überblick
 
-| Architektur-Dimension | `llm-note` | Obsidian | Joplin | Vektordatenbanken | Reine SQLite CLI |
-| :--- | :---: | :---: | :---: | :---: | :---: |
-| **1. Speicher-Engine** | **SQLite + TXT** | Markdown-Dateien | SQLite / Sync | Vektor-Embeddings | Einzelne SQLite-Datei |
-| **2. Laufzeitabhängigkeiten** | **0 (Nur Stdlib)** | Electron / Node | Electron / DB | Schweres C++ / Py | 0 (C-Binary) |
-| **3. Netzwerkanforderungen** | **Lokale Speicherung; Hostrichtlinie gilt** | Nicht geprüft | Nicht geprüft | Nicht geprüft | Nicht geprüft |
-| **4. Agenten Python-API** | **Erstklassig Nativ** | Community REST | Community-API | Komplexe Clients | Reines SQL nötig |
-| **5. Lokale Web-GUI** | **Integriert (127.0.0.1)**| Desktop-App | Desktop-App | Separates SaaS | Keine |
-| **6. Text-Postfach Sync** | **Integriert (`#NB:`)** | Manuelle Ordner | Manueller Import | Nicht vorhanden | Manuelle Skripte |
-| **7. Lokalisierung** | **6 Sprachdateien** | Community-Pack | Community-Pack | Meist nur Englisch | Nur Englisch |
-| **8. Prozessrechte** | **Übernimmt Rechte des Aufrufers** | Nicht geprüft | Nicht geprüft | Nicht geprüft | Nicht geprüft |
-| **9. Agenten-Skill-Quelle** | **Quellrepository; nicht im Wheel** | Drittanbieter | Drittanbieter | Eigener Code | Keine |
-| **10. Informationen zur Sicherheitsreaktion** | **Maintainer-Ziele in SECURITY.md** | Nicht geprüft | Nicht geprüft | Nicht geprüft | Nicht geprüft |
+| Architektur-Dimension | `llm-note` |
+| :--- | :---: |
+| **1. Speicher-Engine** | **SQLite + TXT** |
+| **2. Laufzeitabhängigkeiten** | **0 (Nur Stdlib)** |
+| **3. Netzwerkanforderungen** | **Lokale Speicherung; Hostrichtlinie gilt** |
+| **4. Agenten Python-API** | **Erstklassig Nativ** |
+| **5. Lokale Web-GUI** | **Integriert (127.0.0.1)**|
+| **6. Text-Postfach Sync** | **Integriert (`#NB:`)** |
+| **7. Lokalisierung** | **6 Sprachdateien** |
+| **8. Prozessrechte** | **Übernimmt Rechte des Aufrufers** |
+| **9. Agenten-Skill-Quelle** | **Quellrepository; nicht im Wheel** |
+| **10. Informationen zur Sicherheitsreaktion** | **Maintainer-Ziele in SECURITY.md** |
 
 ---
 

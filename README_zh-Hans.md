@@ -28,7 +28,7 @@
 3. [系统架构图](#3-visual-system-architecture)
 4. [笔记与转移生命周期时序](#4-note--transfer-lifecycle-sequence)
 5. [目标用户画像与可发现性](#5-target-personas--discoverability)
-6. [与替代方案的对比矩阵](#6-comparative-matrix-vs-alternatives)
+6. [特性一览](#6-comparative-matrix-vs-alternatives)
 7. [治理与实现说明](#7-governance--runtime-invariants)
 8. [Denkarium 本地 Web 界面指南](#8-denkarium-local-web-gui-guide)
 9. [CLI 完整参考与示例](#9-cli-complete-reference--examples)
@@ -185,11 +185,6 @@ sequenceDiagram
 | `[PERSONA-03]` | **桌面 AI 助手用户** | 无需 Node/Electron 的即时可视化想法浏览器 | 内置回环 Denkarium 界面（`127.0.0.1`） |
 | `[PERSONA-04]` | **开放科学研究者** | 可由 Git 跟踪、可审计的想法与实验日志 | 纯文本收件箱与标准的单文件 SQLite 数据库 |
 
-### 高意图搜索查询
-
-- **英语**：`local-first LLM notes`、`SQLite note store for agents`、`agent notebook CLI`、`private AI notebook`、`zero-dependency agent memory python`、`Denkarium agent thought browser`。
-- **德语**：`lokaler KI Agenten Notizspeicher`、`autonomes Agenten Gedächtnis ohne Cloud`、`datenschutzkonformer Notizblock offline`、`Agenten Denkarium Browser UI`。
-
 ---
 
 <a id="sec-06"></a>
@@ -197,20 +192,20 @@ sequenceDiagram
 <a id="comparative-matrix-vs-alternatives"></a>
 <a id="6-vergleichsmatrix-gegenueber-alternativen"></a>
 <a id="vergleichsmatrix-gegenueber-alternativen"></a>
-## 6. 与替代方案的对比矩阵
+## 6. 特性一览
 
-| 架构维度 | `llm-note` | Obsidian | Joplin | 向量数据库 | 原生 SQLite CLI |
-| :--- | :---: | :---: | :---: | :---: | :---: |
-| **1. 存储引擎** | **SQLite + TXT** | Markdown 文件 | SQLite / 同步 | 向量嵌入 | 单个 SQLite 文件 |
-| **2. 运行时依赖** | **0（仅标准库）** | Electron / Node | Electron / 数据库 | 沉重的 C++ / Py | 0（C 二进制） |
-| **3. 网络要求** | **本地存储；适用主机策略** | 未评估 | 未评估 | 未评估 | 未评估 |
-| **4. 智能体 Python API** | **原生一等公民** | 社区 REST | 社区 API | 复杂的客户端 | 需要编写原始 SQL |
-| **5. 内嵌 Web 界面** | **内置（127.0.0.1）** | 桌面应用 | 桌面应用 | 独立的 SaaS | 无 |
-| **6. 纯文本收件箱同步** | **内置（`#NB:`）** | 手动文件夹 | 手动导入 | 不适用 | 手动脚本 |
-| **7. 多语言引擎** | **内置 6 种语言区域** | 社区包 | 社区包 | 以英语为中心 | 仅英语 |
-| **8. 进程权限** | **继承调用进程权限** | 未评估 | 未评估 | 未评估 | 未评估 |
-| **9. 智能体 Skill 来源** | **源代码仓库；不在 wheel 中** | 第三方 | 第三方 | 自定义代码 | 无 |
-| **10. 安全响应信息** | **见 SECURITY.md 中的维护者目标** | 未评估 | 未评估 | 未评估 | 未评估 |
+| 架构维度 | `llm-note` |
+| :--- | :---: |
+| **1. 存储引擎** | **SQLite + TXT** |
+| **2. 运行时依赖** | **0（仅标准库）** |
+| **3. 网络要求** | **本地存储；适用主机策略** |
+| **4. 智能体 Python API** | **原生一等公民** |
+| **5. 内嵌 Web 界面** | **内置（127.0.0.1）** |
+| **6. 纯文本收件箱同步** | **内置（`#NB:`）** |
+| **7. 多语言引擎** | **内置 6 种语言区域** |
+| **8. 进程权限** | **继承调用进程权限** |
+| **9. 智能体 Skill 来源** | **源代码仓库；不在 wheel 中** |
+| **10. 安全响应信息** | **见 SECURITY.md 中的维护者目标** |
 
 ---
 

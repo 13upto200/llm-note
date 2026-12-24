@@ -29,7 +29,7 @@
 3. [Visual System Architecture](#3-visual-system-architecture)
 4. [Note & Transfer Lifecycle Sequence](#4-note--transfer-lifecycle-sequence)
 5. [Target Personas & Discoverability](#5-target-personas--discoverability)
-6. [Comparative Matrix vs. Alternatives](#6-comparative-matrix-vs-alternatives)
+6. [At a glance](#6-comparative-matrix-vs-alternatives)
 7. [Governance & Implementation Notes](#7-governance--runtime-invariants)
 8. [Denkarium Local Web GUI Guide](#8-denkarium-local-web-gui-guide)
 9. [CLI Complete Reference & Examples](#9-cli-complete-reference--examples)
@@ -232,11 +232,6 @@ sequenceDiagram
 | `[PERSONA-03]` | **Desktop AI Assistant Users** | Instant visual thought browser without Node/Electron | Built-in loopback Denkarium GUI (`127.0.0.1`) |
 | `[PERSONA-04]` | **Open-Science Researchers** | Git-trackable, auditable thought and experiment logs | Plain-text inboxes and standard SQLite single-file databases |
 
-### High-Intent Search Queries
-
-- **English**: `local-first LLM notes`, `SQLite note store for agents`, `agent notebook CLI`, `private AI notebook`, `zero-dependency agent memory python`, `Denkarium agent thought browser`.
-- **German**: `lokaler KI Agenten Notizspeicher`, `autonomes Agenten Gedächtnis ohne Cloud`, `datenschutzkonformer Notizblock offline`, `Agenten Denkarium Browser UI`.
-
 ---
 
 <a id="sec-06"></a>
@@ -244,20 +239,20 @@ sequenceDiagram
 <a id="comparative-matrix-vs-alternatives"></a>
 <a id="6-vergleichsmatrix-gegenueber-alternativen"></a>
 <a id="vergleichsmatrix-gegenueber-alternativen"></a>
-## 6. Comparative Matrix vs. Alternatives
+## 6. At a glance
 
-| Architectural Dimension | `llm-note` | Obsidian | Joplin | Vector Databases | Raw SQLite CLI |
-| :--- | :---: | :---: | :---: | :---: | :---: |
-| **1. Storage Engine** | **SQLite + TXT** | Markdown files | SQLite / Sync | Vector embeddings | Single SQLite file |
-| **2. Runtime Dependencies** | **0 (Stdlib only)** | Electron / Node | Electron / DB | Heavy C++ / Py | 0 (C binary) |
-| **3. Network requirements** | **Local storage; host policy applies** | Not assessed | Not assessed | Not assessed | Not assessed |
-| **4. Agent Python API** | **First-Class Native** | Community REST | Community API | Complex client | Raw SQL required |
-| **5. Embedded Web GUI** | **Built-in (127.0.0.1)** | Desktop App | Desktop App | Separate SaaS | None |
-| **6. Plain-Text Inbox Sync** | **Built-in (`#NB:`)** | Manual folders | Manual imports | N/A | Manual scripts |
-| **7. Multi-Locale Engine** | **6 Bundled Locales** | Community pack | Community pack | English-centric | English only |
-| **8. Process permissions** | **Inherits caller permissions** | Not assessed | Not assessed | Not assessed | Not assessed |
-| **9. Agent Skill Source** | **Source repository; not in wheel** | Third-party | Third-party | Custom code | None |
-| **10. Security response information** | **Maintainer targets in SECURITY.md** | Not assessed | Not assessed | Not assessed | Not assessed |
+| Architectural Dimension | `llm-note` |
+| :--- | :---: |
+| **1. Storage Engine** | **SQLite + TXT** |
+| **2. Runtime Dependencies** | **0 (Stdlib only)** |
+| **3. Network requirements** | **Local storage; host policy applies** |
+| **4. Agent Python API** | **First-Class Native** |
+| **5. Embedded Web GUI** | **Built-in (127.0.0.1)** |
+| **6. Plain-Text Inbox Sync** | **Built-in (`#NB:`)** |
+| **7. Multi-Locale Engine** | **6 Bundled Locales** |
+| **8. Process permissions** | **Inherits caller permissions** |
+| **9. Agent Skill Source** | **Source repository; not in wheel** |
+| **10. Security response information** | **Maintainer targets in SECURITY.md** |
 
 ---
 

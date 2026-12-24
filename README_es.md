@@ -28,7 +28,7 @@
 3. [Arquitectura visual del sistema](#3-visual-system-architecture)
 4. [Secuencia del ciclo de vida de notas y transferencias](#4-note--transfer-lifecycle-sequence)
 5. [Personas objetivo y descubribilidad](#5-target-personas--discoverability)
-6. [Matriz comparativa frente a alternativas](#6-comparative-matrix-vs-alternatives)
+6. [Características de un vistazo](#6-comparative-matrix-vs-alternatives)
 7. [Gobernanza y notas de implementación](#7-governance--runtime-invariants)
 8. [Guía de la interfaz web local Denkarium](#8-denkarium-local-web-gui-guide)
 9. [Referencia completa de la CLI y ejemplos](#9-cli-complete-reference--examples)
@@ -185,11 +185,6 @@ sequenceDiagram
 | `[PERSONA-03]` | **Usuarios de asistentes de IA de escritorio** | Navegador visual instantáneo de pensamientos sin Node/Electron | Interfaz Denkarium integrada en loopback (`127.0.0.1`) |
 | `[PERSONA-04]` | **Investigadores de ciencia abierta** | Registros de pensamientos y experimentos auditables y rastreables con Git | Bandejas de entrada de texto plano y bases de datos SQLite estándar de un solo archivo |
 
-### Consultas de búsqueda de alta intención
-
-- **Inglés**: `local-first LLM notes`, `SQLite note store for agents`, `agent notebook CLI`, `private AI notebook`, `zero-dependency agent memory python`, `Denkarium agent thought browser`.
-- **Alemán**: `lokaler KI Agenten Notizspeicher`, `autonomes Agenten Gedächtnis ohne Cloud`, `datenschutzkonformer Notizblock offline`, `Agenten Denkarium Browser UI`.
-
 ---
 
 <a id="sec-06"></a>
@@ -197,20 +192,20 @@ sequenceDiagram
 <a id="comparative-matrix-vs-alternatives"></a>
 <a id="6-vergleichsmatrix-gegenueber-alternativen"></a>
 <a id="vergleichsmatrix-gegenueber-alternativen"></a>
-## 6. Matriz comparativa frente a alternativas
+## 6. Características de un vistazo
 
-| Dimensión arquitectónica | `llm-note` | Obsidian | Joplin | Bases de datos vectoriales | CLI de SQLite pura |
-| :--- | :---: | :---: | :---: | :---: | :---: |
-| **1. Motor de almacenamiento** | **SQLite + TXT** | Archivos Markdown | SQLite / sincronización | Embeddings vectoriales | Un único archivo SQLite |
-| **2. Dependencias en tiempo de ejecución** | **0 (solo stdlib)** | Electron / Node | Electron / BD | C++ / Py pesados | 0 (binario C) |
-| **3. Requisitos de red** | **Almacenamiento local; se aplica la política del host** | No evaluado | No evaluado | No evaluado | No evaluado |
-| **4. API de Python para agentes** | **Nativa de primera clase** | REST de la comunidad | API de la comunidad | Cliente complejo | Requiere SQL puro |
-| **5. Interfaz web integrada** | **Integrada (127.0.0.1)** | Aplicación de escritorio | Aplicación de escritorio | SaaS aparte | Ninguna |
-| **6. Sincronización de bandeja de texto plano** | **Integrada (`#NB:`)** | Carpetas manuales | Importaciones manuales | N/D | Scripts manuales |
-| **7. Motor multilingüe** | **6 configuraciones regionales incluidas** | Paquete de la comunidad | Paquete de la comunidad | Centrado en inglés | Solo inglés |
-| **8. Permisos del proceso** | **Hereda los permisos del proceso iniciador** | No evaluado | No evaluado | No evaluado | No evaluado |
-| **9. Fuente del skill de agente** | **Repositorio fuente; no en el wheel** | De terceros | De terceros | Código a medida | Ninguno |
-| **10. Información sobre respuesta de seguridad** | **Objetivos del mantenedor en SECURITY.md** | No evaluado | No evaluado | No evaluado | No evaluado |
+| Dimensión arquitectónica | `llm-note` |
+| :--- | :---: |
+| **1. Motor de almacenamiento** | **SQLite + TXT** |
+| **2. Dependencias en tiempo de ejecución** | **0 (solo stdlib)** |
+| **3. Requisitos de red** | **Almacenamiento local; se aplica la política del host** |
+| **4. API de Python para agentes** | **Nativa de primera clase** |
+| **5. Interfaz web integrada** | **Integrada (127.0.0.1)** |
+| **6. Sincronización de bandeja de texto plano** | **Integrada (`#NB:`)** |
+| **7. Motor multilingüe** | **6 configuraciones regionales incluidas** |
+| **8. Permisos del proceso** | **Hereda los permisos del proceso iniciador** |
+| **9. Fuente del skill de agente** | **Repositorio fuente; no en el wheel** |
+| **10. Información sobre respuesta de seguridad** | **Objetivos del mantenedor en SECURITY.md** |
 
 ---
 
