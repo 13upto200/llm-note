@@ -1,5 +1,9 @@
 # Security Policy / Sicherheitsrichtlinie
 
+> **Response times:** This is a small open-source project. All response times named in this repository are goals, not commitments.
+>
+> **Antwortzeiten:** Dies ist ein kleines Open-Source-Projekt. Alle in diesem Repository genannten Antwortzeiten sind Ziele, keine Zusagen.
+
 [English](#english) · [Deutsch](#deutsch)
 
 ---
@@ -20,8 +24,7 @@ Please do **not** disclose vulnerabilities through public GitHub issues, discuss
 
 1. **GitHub Private Vulnerability Reporting (preferred):** Open the repository's **Security** tab and choose **Report a vulnerability**.
 2. **Direct security contact:** Email:
-   - `security@open-bricks.org`
-   - CC: `support@lukasgeiger.com`, `lukas@open-bricks.org`
+   - `kontakt@lukas-geiger-ai.de`
 
 ### Maintainer response targets
 
@@ -52,8 +55,7 @@ Veröffentliche Sicherheitslücken **nicht** in öffentlichen GitHub-Issues, Dis
 
 1. **GitHub Private Vulnerability Reporting (bevorzugt):** Öffne im Repository den Reiter **Security** und wähle **Report a vulnerability**.
 2. **Direkter Sicherheitskontakt:** Schreibe an:
-   - `security@open-bricks.org`
-   - CC: `support@lukasgeiger.com`, `lukas@open-bricks.org`
+   - `kontakt@lukas-geiger-ai.de`
 
 ### Reaktionsziele des Maintainers
 
