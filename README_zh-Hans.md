@@ -116,7 +116,6 @@ graph TD
     end
 
     CLI -->|"直接命令"| NoteStore
-    CLI -->|"文件操作"| FileStore
     GUI -->|"HTTP 请求"| HTTP
     HTTP -->|"内部调用"| NoteStore
     PyAPI -->|"进程内 API"| NoteStore
@@ -126,7 +125,7 @@ graph TD
 
     NoteStore -->|"ACID 查询"| DB
     NoteStore -->|"本地化字符串"| I18N
-    FileStore -->|"原子文件写入"| Notebooks
+    FileStore -->|"通过 .llm-note.lock 追加"| Notebooks
     FileStore -->|"跨进程锁"| LockFile
 ```
 
@@ -152,14 +151,14 @@ sequenceDiagram
     NoteStore ->> NoteStore: 插入带时间戳和心情的想法记录
     NoteStore -->> UserOrAgent: 返回 Entry(id=1, category="design")
 
-    UserOrAgent ->> FileStore: write("Inbox item - #NB: Project Ideas")
-    FileStore ->> FileStore: 获取 .llm-note.lock 并追加到 inbox.txt
-    FileStore -->> UserOrAgent: 笔记已保存到纯文本收件箱
+    UserOrAgent ->> FileStore: write("笔记\n#NB: Project Ideas")
+    FileStore ->> FileStore: 通过 .llm-note.lock 向 Notizblock.txt 追加内容
+    FileStore -->> UserOrAgent: 已保存到源笔记本
 
     UserOrAgent ->> FileStore: transfer_marked_entries()
     FileStore ->> FileStore: 解析 #NB: 目标笔记本并分配稳定的 #LLM-NOTE-ID
-    FileStore ->> FileStore: 原子性地将条目移动到目标笔记本并释放锁
-    FileStore -->> UserOrAgent: 转移完成（重复风险为 0）
+    FileStore ->> FileStore: 先更新 Project_Ideas.txt，再清理 Notizblock.txt 中已转移的条目
+    FileStore -->> UserOrAgent: 已转移一条笔记
 
     UserOrAgent ->> Denkarium: 打开回环界面 (http://127.0.0.1:8000/)
     Denkarium ->> NoteStore: GET /api/entries（查询 SQLite 想法）
@@ -222,7 +221,7 @@ sequenceDiagram
 - `INV-LOCAL-02`：**SQLite 单文件存储**——结构化 ACID 数据库；CLI 默认文件为 `llm-note.db`，路径可配置。
 - `INV-LOCAL-03`：**纯文本笔记本收件箱**——人类可读的文本收件箱（`notebooks/*.txt`），使用 `#NB:` 分类。
 - `INV-LOCAL-04`：**仅使用标准库**——零第三方运行时依赖；可在任何标准 Python 3.10+ 运行时上运行。
-- `INV-LOCAL-05`：**崩溃安全的原子转移**——通过 `.llm-note.lock` 实现跨进程加锁，并使用 `#LLM-NOTE-ID` 幂等标记。
+- `INV-LOCAL-05` **重试转移** — 存储模块通过 `.llm-note.lock` 协调访问，逐个替换文件。重试时会跳过目标笔记本中已有的 ID。
 - `INV-LOCAL-06`：**绑定回环的 Web 界面**——Denkarium 严格只监听 `127.0.0.1`；支持 `--no-browser`。
 - `INV-LOCAL-07`：**多语言 I18N**——内置 6 个本地化目录：EN、DE、ES、ZH、JA、RU。
 - `INV-LOCAL-08`：**进程权限**——应用不会请求提权，并继承启动它的进程权限。
@@ -332,7 +331,7 @@ matches = notes.search("deterministic")
 for match in matches:
     print(f"Found: {match.content} [{match.category}]")
 
-# 4. 将想法提升为任务
+# 4. 在 SQLite 中将笔记标记为待办任务
 notes.promote(entry.id, target="task")
 
 # 5. 协调纯文本笔记本
@@ -368,10 +367,21 @@ print(f"Transferred {transferred} entries to topic notebooks.")
 <a id="text-notizbuecher--transfer-semantik"></a>
 ## 12. 基于文件的收件箱与转移语义
 
-- **默认收件箱**：没有标记的条目会写入 `notebooks/inbox.txt`。
-- **按主题定向**：追加 `#NB: <Topic Name>` 可将条目路由到 `notebooks/<Topic Name>.txt`。
-- **原子转移**：调用 `transfer_marked_entries()` 会提取所有已标记的条目，分配幂等的 `#LLM-NOTE-ID: <hash>` 标记，将其追加到目标主题文件，并以原子方式重写源文件。
-- **并发安全**：通过笔记本目录中的咨询式 `.llm-note.lock` 文件防止多进程争用。
+未指定笔记本时，`FileNotebookStore().write()` 会将条目追加到 `notebooks/Notizblock.txt`，带标记的条目也一样。命令行将数据写入 SQLite。
+
+将 `#NB: Project Ideas` 单独写在一行。调用 `transfer_marked_entries()` 后，条目才会移至 `notebooks/Project_Ideas.txt`。空格会转换为下划线。没有标记或目标为源笔记本的条目会保留在原处。
+
+要从其他笔记本转移条目，请在两次调用中指定同一个源笔记本名称。
+
+```python
+from llm_note import FileNotebookStore
+
+books = FileNotebookStore()
+books.write("笔记\n#NB: Project Ideas", notebook="Drafts")
+books.transfer_marked_entries(notebook="Drafts")
+```
+
+第一行 `#NB:` 决定目标笔记本。转移后的条目保留 `#LLM-NOTE-ID: <UUID>` 以便重试，并移除所有 `#NB:` 行。
 
 ---
 
