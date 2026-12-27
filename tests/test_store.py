@@ -65,6 +65,33 @@ def test_note_store_closes_connections_after_context(tmp_path: Path) -> None:
         connection.execute("SELECT 1")
 
 
+def test_readme_notebook_paths_and_explicit_transfer(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.chdir(tmp_path)
+    store = FileNotebookStore()
+    default = store.write("Keep this")
+    assert default == Path("notebooks/Notizblock.txt")
+    assert store.notebook_path("") == store.notebook_path("Notizblock") == default
+    assert store.write("Inline #NB: Project Ideas") == default
+    source = store.write("Move this\n#NB: Project Ideas", notebook="Drafts")
+    assert source == Path("notebooks/Drafts.txt")
+    target = Path("notebooks/Project_Ideas.txt")
+    assert store.transfer_marked_entries() == 0
+    assert not target.exists()
+    assert store.transfer_marked_entries("Drafts") == 1
+    assert store.transfer_marked_entries("Drafts") == 0
+    assert "Move this" not in store.read("Drafts")
+    assert "Inline #NB:" in store.read()
+    moved = target.read_text(encoding="utf-8")
+    assert moved.count("Move this") == 1
+    assert "#LLM-NOTE-ID: " in moved and "#NB:" not in moved
+
+    for readme in Path(__file__).resolve().parents[1].glob("README*.md"):
+        text = readme.read_text(encoding="utf-8")
+        assert default.as_posix() in text, readme.name
+        assert target.as_posix() in text, readme.name
+        assert "inbox.txt" not in text, readme.name
+
+
 def test_file_notebook_store_sanitizes_names_and_transfers(tmp_path: Path) -> None:
     notebooks = FileNotebookStore(tmp_path / "notebooks")
 

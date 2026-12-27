@@ -117,7 +117,6 @@ graph TD
     end
 
     CLI -->|"直接コマンド"| NoteStore
-    CLI -->|"ファイル操作"| FileStore
     GUI -->|"HTTP リクエスト"| HTTP
     HTTP -->|"内部呼び出し"| NoteStore
     PyAPI -->|"プロセス内 API"| NoteStore
@@ -127,7 +126,7 @@ graph TD
 
     NoteStore -->|"ACID クエリ"| DB
     NoteStore -->|"ローカライズ済み文字列"| I18N
-    FileStore -->|"アトミックなファイル書き込み"| Notebooks
+    FileStore -->|".llm-note.lock で追記"| Notebooks
     FileStore -->|"プロセス間ロック"| LockFile
 ```
 
@@ -153,14 +152,14 @@ sequenceDiagram
     NoteStore ->> NoteStore: タイムスタンプと気分を付けて思考レコードを挿入
     NoteStore -->> UserOrAgent: Entry(id=1, category="design") を返す
 
-    UserOrAgent ->> FileStore: write("Inbox item - #NB: Project Ideas")
-    FileStore ->> FileStore: .llm-note.lock を取得し inbox.txt に追記
-    FileStore -->> UserOrAgent: ノートをプレーンテキストのインボックスに保存
+    UserOrAgent ->> FileStore: write("メモ\n#NB: Project Ideas")
+    FileStore ->> FileStore: .llm-note.lock を取得して Notizblock.txt に追記
+    FileStore -->> UserOrAgent: 転送元のノートに保存
 
     UserOrAgent ->> FileStore: transfer_marked_entries()
     FileStore ->> FileStore: #NB: の転送先ノートブックを解析し、安定した #LLM-NOTE-ID を割り当てる
-    FileStore ->> FileStore: エントリを転送先ノートブックへアトミックに移動し、ロックを解放
-    FileStore -->> UserOrAgent: 転送完了（重複のリスクなし）
+    FileStore ->> FileStore: Project_Ideas.txt を更新してから Notizblock.txt を整理
+    FileStore -->> UserOrAgent: 1 件を転送
 
     UserOrAgent ->> Denkarium: ループバック GUI を開く (http://127.0.0.1:8000/)
     Denkarium ->> NoteStore: GET /api/entries（SQLite の思考を照会）
@@ -228,7 +227,7 @@ sequenceDiagram
 - `INV-LOCAL-02`: **SQLite 単一ファイルストレージ** — 構造化 ACID データベース。CLI の既定ファイルは `llm-note.db` で、パスは設定できます。
 - `INV-LOCAL-03`: **プレーンテキストのノートブックインボックス** — `#NB:` による分類を備えた、人間が読めるテキストのインボックス (`notebooks/*.txt`)。
 - `INV-LOCAL-04`: **標準ライブラリのみ** — サードパーティのランタイム依存はゼロで、標準的な Python 3.10+ のランタイムであればどこでも動作します。
-- `INV-LOCAL-05`: **クラッシュ安全なアトミック転送** — `.llm-note.lock` によるプロセス間ロックと `#LLM-NOTE-ID` の冪等性マーカー。
+- `INV-LOCAL-05` **転送の再試行** — `.llm-note.lock` でアクセスを調整し、ファイルを一つずつ置き換えます。再試行時は転送先にすでにある ID をスキップします。
 - `INV-LOCAL-06`: **ループバックにバインドされた Web GUI** — Denkarium は厳密に `127.0.0.1` のみで待ち受けます。`--no-browser` に対応しています。
 - `INV-LOCAL-07`: **多言語 I18N** — 6 つのローカライズカタログを同梱: EN、DE、ES、ZH、JA、RU。
 - `INV-LOCAL-08`: **プロセス権限** — アプリケーションは昇格を要求せず、起動元プロセスの権限を継承します。
@@ -338,7 +337,7 @@ matches = notes.search("deterministic")
 for match in matches:
     print(f"Found: {match.content} [{match.category}]")
 
-# 4. 思考をタスクに昇格させる
+# 4. SQLite のメモにタスク用の印を付ける
 notes.promote(entry.id, target="task")
 
 # 5. プレーンテキストのノートブックを連携させる
@@ -374,10 +373,21 @@ To save an interim research observation:
 <a id="text-notizbuecher--transfer-semantik"></a>
 ## 12. ファイルベースのインボックスと転送セマンティクス
 
-- **インボックスのデフォルト**: マーカーのないエントリは `notebooks/inbox.txt` に書き込まれます。
-- **トピックの指定**: `#NB: <Topic Name>` を付けると、エントリが `notebooks/<Topic Name>.txt` に振り分けられます。
-- **アトミックな転送**: `transfer_marked_entries()` を呼び出すと、マーク付きのエントリがすべて抽出され、冪等な `#LLM-NOTE-ID: <hash>` マーカーが割り当てられ、転送先のトピックファイルに追記されたうえで、転送元ファイルがアトミックに書き換えられます。
-- **並行処理の安全性**: ノートブックディレクトリ内のアドバイザリな `.llm-note.lock` ファイルにより、マルチプロセスの競合が防止されます。
+ノートを指定しない場合、`FileNotebookStore().write()` はマーカーの有無にかかわらず `notebooks/Notizblock.txt` に追記します。CLI は SQLite に書き込みます。
+
+`#NB: Project Ideas` を独立した行に書きます。`transfer_marked_entries()` を呼び出すと、メモは `notebooks/Project_Ideas.txt` に移ります。空白はアンダースコアに変わります。マーカーがないメモと転送先が転送元と同じメモは残ります。
+
+別のノートを転送元にする場合は、両方の呼び出しで同じ名前を指定します。
+
+```python
+from llm_note import FileNotebookStore
+
+books = FileNotebookStore()
+books.write("メモ\n#NB: Project Ideas", notebook="Drafts")
+books.transfer_marked_entries(notebook="Drafts")
+```
+
+最初の `#NB:` 行が転送先を決めます。転送先には再試行用の `#LLM-NOTE-ID: <UUID>` が残り、`#NB:` 行は取り除かれます。
 
 ---
 

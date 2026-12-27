@@ -116,7 +116,6 @@ graph TD
     end
 
     CLI -->|"Comando directo"| NoteStore
-    CLI -->|"Operaciones de archivo"| FileStore
     GUI -->|"Solicitudes HTTP"| HTTP
     HTTP -->|"Llamadas internas"| NoteStore
     PyAPI -->|"API en proceso"| NoteStore
@@ -126,7 +125,7 @@ graph TD
 
     NoteStore -->|"Consultas ACID"| DB
     NoteStore -->|"Cadenas localizadas"| I18N
-    FileStore -->|"Escrituras atómicas de archivos"| Notebooks
+    FileStore -->|"Añadir con .llm-note.lock"| Notebooks
     FileStore -->|"Bloqueo entre procesos"| LockFile
 ```
 
@@ -152,14 +151,14 @@ sequenceDiagram
     NoteStore ->> NoteStore: Insertar registro de pensamiento con marca de tiempo y estado de ánimo
     NoteStore -->> UserOrAgent: Devolver Entry(id=1, category="design")
 
-    UserOrAgent ->> FileStore: write("Inbox item - #NB: Project Ideas")
-    FileStore ->> FileStore: Adquirir .llm-note.lock y añadir a inbox.txt
-    FileStore -->> UserOrAgent: Nota guardada en la bandeja de entrada de texto plano
+    UserOrAgent ->> FileStore: write("Notas\n#NB: Project Ideas")
+    FileStore ->> FileStore: Añadir a Notizblock.txt con .llm-note.lock
+    FileStore -->> UserOrAgent: Guardado en el cuaderno de origen
 
     UserOrAgent ->> FileStore: transfer_marked_entries()
     FileStore ->> FileStore: Analizar el cuaderno de destino #NB: y asignar un #LLM-NOTE-ID estable
-    FileStore ->> FileStore: Mover atómicamente la entrada al cuaderno de destino y liberar el bloqueo
-    FileStore -->> UserOrAgent: Transferencia completada (riesgo de duplicados: 0)
+    FileStore ->> FileStore: Actualizar Project_Ideas.txt y después limpiar Notizblock.txt
+    FileStore -->> UserOrAgent: Una entrada transferida
 
     UserOrAgent ->> Denkarium: Abrir la interfaz loopback (http://127.0.0.1:8000/)
     Denkarium ->> NoteStore: GET /api/entries (consultar los pensamientos en SQLite)
@@ -222,7 +221,7 @@ Los puntos siguientes describen características actuales de implementación bas
 - `INV-LOCAL-02`: **Almacenamiento SQLite en un solo archivo**: base de datos ACID estructurada; el archivo predeterminado de la CLI es `llm-note.db` y la ruta se puede configurar.
 - `INV-LOCAL-03`: **Bandejas de entrada de cuadernos de texto plano**: bandejas de texto legibles por personas (`notebooks/*.txt`) con categorización `#NB:`.
 - `INV-LOCAL-04`: **Solo biblioteca estándar**: cero dependencias de terceros en tiempo de ejecución; funciona en cualquier entorno estándar de Python 3.10+.
-- `INV-LOCAL-05`: **Transferencias atómicas a prueba de fallos**: bloqueo entre procesos mediante `.llm-note.lock` y marcadores de idempotencia `#LLM-NOTE-ID`.
+- `INV-LOCAL-05` **Reintentar una transferencia** — El almacén coordina el acceso con `.llm-note.lock` y sustituye cada archivo por separado. Al reintentar, omite los identificadores que ya existen en el destino.
 - `INV-LOCAL-06`: **Interfaz web enlazada a loopback**: Denkarium escucha estrictamente en `127.0.0.1`; admite `--no-browser`.
 - `INV-LOCAL-07`: **I18N multilingüe**: 6 catálogos de localización incluidos: EN, DE, ES, ZH, JA, RU.
 - `INV-LOCAL-08`: **Permisos del proceso**: la aplicación no solicita elevación y hereda los permisos del proceso que la inicia.
@@ -332,7 +331,7 @@ matches = notes.search("deterministic")
 for match in matches:
     print(f"Found: {match.content} [{match.category}]")
 
-# 4. Promover un pensamiento a tarea
+# 4. Marcar la nota para una tarea en SQLite
 notes.promote(entry.id, target="task")
 
 # 5. Coordinar cuadernos de texto plano
@@ -368,10 +367,21 @@ Para guardar una observación de investigación provisional:
 <a id="text-notizbuecher--transfer-semantik"></a>
 ## 12. Bandejas de entrada basadas en archivos y semántica de transferencia
 
-- **Bandeja de entrada por defecto**: Las entradas sin marcadores se escriben en `notebooks/inbox.txt`.
-- **Dirección por tema**: Añade `#NB: <Topic Name>` para dirigir una entrada a `notebooks/<Topic Name>.txt`.
-- **Transferencia atómica**: Al llamar a `transfer_marked_entries()` se extraen todas las entradas marcadas, se les asigna un marcador idempotente `#LLM-NOTE-ID: <hash>`, se añaden al archivo del tema de destino y se reescribe el archivo de origen de forma atómica.
-- **Seguridad frente a la concurrencia**: La contención entre varios procesos se evita mediante un archivo consultivo `.llm-note.lock` en el directorio del cuaderno.
+Sin indicar un cuaderno, `FileNotebookStore().write()` escribe en `notebooks/Notizblock.txt`, incluso si la entrada tiene una marca. La línea de comandos escribe en SQLite.
+
+Escribe `#NB: Project Ideas` en una línea aparte. La entrada pasa a `notebooks/Project_Ideas.txt` al llamar a `transfer_marked_entries()`. Los espacios se convierten en guiones bajos. Las entradas sin marca o destinadas al propio cuaderno se quedan en él.
+
+Para usar otro cuaderno de origen, indica su nombre en ambas llamadas.
+
+```python
+from llm_note import FileNotebookStore
+
+books = FileNotebookStore()
+books.write("Notas\n#NB: Project Ideas", notebook="Drafts")
+books.transfer_marked_entries(notebook="Drafts")
+```
+
+La primera línea `#NB:` determina el destino. Allí se conserva `#LLM-NOTE-ID: <UUID>` para los reintentos y se omiten las líneas `#NB:`.
 
 ---
 

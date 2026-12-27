@@ -117,7 +117,6 @@ graph TD
     end
 
     CLI -->|"Прямая команда"| NoteStore
-    CLI -->|"Файловые операции"| FileStore
     GUI -->|"HTTP-запросы"| HTTP
     HTTP -->|"Внутренние вызовы"| NoteStore
     PyAPI -->|"API внутри процесса"| NoteStore
@@ -127,7 +126,7 @@ graph TD
 
     NoteStore -->|"Запросы ACID"| DB
     NoteStore -->|"Локализованные строки"| I18N
-    FileStore -->|"Атомарная запись файлов"| Notebooks
+    FileStore -->|"Дозапись с .llm-note.lock"| Notebooks
     FileStore -->|"Межпроцессная блокировка"| LockFile
 ```
 
@@ -153,14 +152,14 @@ sequenceDiagram
     NoteStore ->> NoteStore: Вставка записи мысли с временной меткой и настроением
     NoteStore -->> UserOrAgent: Возврат Entry(id=1, category="design")
 
-    UserOrAgent ->> FileStore: write("Inbox item - #NB: Project Ideas")
-    FileStore ->> FileStore: Получение .llm-note.lock и дозапись в inbox.txt
-    FileStore -->> UserOrAgent: Заметка сохранена во входящие в виде текста
+    UserOrAgent ->> FileStore: write("Заметки\n#NB: Project Ideas")
+    FileStore ->> FileStore: Дописать в Notizblock.txt под блокировкой .llm-note.lock
+    FileStore -->> UserOrAgent: Сохранено в исходном блокноте
 
     UserOrAgent ->> FileStore: transfer_marked_entries()
     FileStore ->> FileStore: Разбор целевого блокнота #NB: и назначение стабильного #LLM-NOTE-ID
-    FileStore ->> FileStore: Атомарное перемещение записи в целевой блокнот и снятие блокировки
-    FileStore -->> UserOrAgent: Перенос завершён (риск дубликатов отсутствует)
+    FileStore ->> FileStore: Обновить Project_Ideas.txt, затем очистить перенесённые записи в Notizblock.txt
+    FileStore -->> UserOrAgent: Перенесена одна запись
 
     UserOrAgent ->> Denkarium: Открытие loopback-интерфейса (http://127.0.0.1:8000/)
     Denkarium ->> NoteStore: GET /api/entries (запрос мыслей из SQLite)
@@ -223,7 +222,7 @@ sequenceDiagram
 - `INV-LOCAL-02`: **Однофайловое хранилище SQLite** — структурированная база данных ACID; файл CLI по умолчанию — `llm-note.db`, путь настраивается.
 - `INV-LOCAL-03`: **Текстовые входящие блокнотов** — читаемые человеком текстовые входящие (`notebooks/*.txt`) с категоризацией через `#NB:`.
 - `INV-LOCAL-04`: **Только стандартная библиотека** — ноль сторонних зависимостей времени выполнения; работает в любой стандартной среде Python 3.10+.
-- `INV-LOCAL-05`: **Атомарные переносы, устойчивые к сбоям** — межпроцессная блокировка через `.llm-note.lock` и маркеры идемпотентности `#LLM-NOTE-ID`.
+- `INV-LOCAL-05` **Повторный перенос** — Хранилище координирует доступ через `.llm-note.lock` и заменяет файлы по одному. При повторе оно пропускает идентификаторы, которые уже есть в целевом блокноте.
 - `INV-LOCAL-06`: **Веб-интерфейс, привязанный к loopback** — Denkarium слушает строго `127.0.0.1`; поддерживается `--no-browser`.
 - `INV-LOCAL-07`: **Многоязычный I18N** — 6 встроенных каталогов локализации: EN, DE, ES, ZH, JA, RU.
 - `INV-LOCAL-08`: **Права процесса** — приложение не запрашивает повышение привилегий и наследует права запускающего процесса.
@@ -333,7 +332,7 @@ matches = notes.search("deterministic")
 for match in matches:
     print(f"Found: {match.content} [{match.category}]")
 
-# 4. Повышение мысли до задачи
+# 4. Отметить заметку для задачи в SQLite
 notes.promote(entry.id, target="task")
 
 # 5. Работа с текстовыми блокнотами
@@ -369,10 +368,21 @@ To save an interim research observation:
 <a id="text-notizbuecher--transfer-semantik"></a>
 ## 12. Файловые входящие и семантика переноса
 
-- **Входящие по умолчанию**: записи без маркеров записываются в `notebooks/inbox.txt`.
-- **Адресация по теме**: добавьте `#NB: <Topic Name>`, чтобы направить запись в `notebooks/<Topic Name>.txt`.
-- **Атомарный перенос**: вызов `transfer_marked_entries()` извлекает все помеченные записи, назначает идемпотентный маркер `#LLM-NOTE-ID: <hash>`, дописывает их в целевой файл темы и атомарно перезаписывает исходный файл.
-- **Безопасность при параллельной работе**: конкуренция между несколькими процессами предотвращается консультативным файлом `.llm-note.lock` в каталоге блокнотов.
+Если блокнот не указан, `FileNotebookStore().write()` добавляет запись в `notebooks/Notizblock.txt` даже при наличии метки. Командная строка записывает данные в SQLite.
+
+Напишите `#NB: Project Ideas` на отдельной строке. Запись переместится в `notebooks/Project_Ideas.txt` при вызове `transfer_marked_entries()`. Пробелы заменяются подчёркиваниями. Записи без метки или со ссылкой на исходный блокнот остаются на месте.
+
+Для переноса из другого блокнота укажите его имя в обоих вызовах.
+
+```python
+from llm_note import FileNotebookStore
+
+books = FileNotebookStore()
+books.write("Заметки\n#NB: Project Ideas", notebook="Drafts")
+books.transfer_marked_entries(notebook="Drafts")
+```
+
+Первая строка `#NB:` задаёт место назначения. В целевой записи сохраняется `#LLM-NOTE-ID: <UUID>` для повторного переноса, а строки `#NB:` удаляются.
 
 ---
 

@@ -117,7 +117,6 @@ graph TD
     end
 
     CLI -->|"Direktbefehl"| NoteStore
-    CLI -->|"Dateioperationen"| FileStore
     GUI -->|"HTTP-Anfragen"| HTTP
     HTTP -->|"Interne Aufrufe"| NoteStore
     PyAPI -->|"In-Process API"| NoteStore
@@ -127,7 +126,7 @@ graph TD
 
     NoteStore -->|"ACID-Abfragen"| DB
     NoteStore -->|"Lokalisierte Texte"| I18N
-    FileStore -->|"Atomare Dateischreibzugriffe"| Notebooks
+    FileStore -->|"Unter .llm-note.lock anhängen"| Notebooks
     FileStore -->|"Prozess-Sperre"| LockFile
 ```
 
@@ -151,7 +150,7 @@ graph TD
 | [SICHT 2: DUALE NOTIZ-ENGINES, SQLITE-GEDANKENSPEICHER & INBOX-TRANSFERS]                        |
 |  * Strukturierter Gedankenspeicher [INV-LOCAL-02]: SQLite NoteStore mit ACID-Transaktionen       |
 |  * Text-Notizbuchverwaltung [INV-LOCAL-03]: Menschenlesbare notebooks/*.txt mit #NB:-Routing     |
-|  * Atomare Transfer-Engine [INV-LOCAL-05]: Idempotente #LLM-NOTE-ID-Marker & .llm-note.lock     |
+|  * Wiederholbarer Transfer [INV-LOCAL-05]: Idempotente #LLM-NOTE-ID-Marker & .llm-note.lock     |
 |  * Deterministische Suche: Substring-Treffer ohne Wildcard-Ueberraschungen (Limits 0..1000)      |
 +--------------------------------------------------------------------------------------------------+
                                                 |
@@ -199,14 +198,14 @@ sequenceDiagram
     NoteStore ->> NoteStore: Datensatz mit Zeitstempel & Stimmung in SQLite anlegen
     NoteStore -->> UserOrAgent: Rückgabe Entry(id=1, category="design")
 
-    UserOrAgent ->> FileStore: write("Inbox-Eintrag - #NB: Projekt-Ideen")
-    FileStore ->> FileStore: .llm-note.lock sperren & an inbox.txt anhängen
-    FileStore -->> UserOrAgent: Notiz im Text-Postfach gesichert
+    UserOrAgent ->> FileStore: write("Notizen\n#NB: Project Ideas")
+    FileStore ->> FileStore: Mit .llm-note.lock an Notizblock.txt anhängen
+    FileStore -->> UserOrAgent: Im Quellnotizbuch gespeichert
 
     UserOrAgent ->> FileStore: transfer_marked_entries()
     FileStore ->> FileStore: #NB: Ziel extrahieren & stabile #LLM-NOTE-ID vergeben
-    FileStore ->> FileStore: Notiz atomar ins Ziel-Notizbuch überführen & Lock freigeben
-    FileStore -->> UserOrAgent: Transfer abgeschlossen (0 Duplikatsrisiko)
+    FileStore ->> FileStore: Project_Ideas.txt aktualisieren, dann Notizblock.txt bereinigen
+    FileStore -->> UserOrAgent: Ein Eintrag übertragen
 
     UserOrAgent ->> Denkarium: Loopback-GUI aufrufen (http://127.0.0.1:8000/)
     Denkarium ->> NoteStore: GET /api/entries (SQLite-Gedanken abfragen)
@@ -269,7 +268,7 @@ Die folgenden Punkte beschreiben den aktuellen, im Quellcode belegten Stand. Sie
 - `INV-LOCAL-02`: **SQLite-Einzeldatei-Speicher** — Strukturierte ACID-Datenbank; die CLI-Standarddatei heißt `llm-note.db`, der Pfad ist konfigurierbar.
 - `INV-LOCAL-03`: **Klartext-Notizbuch-Postfächer** — Für Menschen lesbare Textdateien (`notebooks/*.txt`) mit `#NB:`-Kategorisierung.
 - `INV-LOCAL-04`: **Ausschließlich Standardbibliothek** — Null externe Laufzeitabhängigkeiten; lauffähig auf jedem Standard-Python 3.10+.
-- `INV-LOCAL-05`: **Absturzsichere atomare Transfers** — Dateisperren via `.llm-note.lock` und `#LLM-NOTE-ID`-Idempotenz-Marker.
+- `INV-LOCAL-05` **Übertragung wiederholen** — Der Speicher koordiniert Zugriffe über `.llm-note.lock` und ersetzt jede Datei einzeln. Bei einer Wiederholung überspringt er Kennungen, die bereits im Ziel stehen.
 - `INV-LOCAL-06`: **Strikte Loopback-Web-GUI** — Denkarium lauscht ausschließlich auf `127.0.0.1`; `--no-browser` Modus verfügbar.
 - `INV-LOCAL-07`: **Mehrsprachigkeit (I18N)** — 6 vollständige Lokalisierungskataloge: DE, EN, ES, ZH, JA, RU.
 - `INV-LOCAL-08`: **Prozessrechte** — Die Anwendung fordert keine Erhöhung an und übernimmt die Berechtigungen des aufrufenden Prozesses.
@@ -379,7 +378,7 @@ matches = notes.search("deterministisch")
 for match in matches:
     print(f"Treffer: {match.content} [{match.category}]")
 
-# 4. Notiz zur Aufgabe befördern
+# 4. Notiz in SQLite für eine Aufgabe markieren
 notes.promote(entry.id, target="task")
 
 # 5. Text-Notizbücher koordinieren
@@ -415,10 +414,21 @@ Zur Sicherung einer Zwischenbeobachtung:
 <a id="text-notizbuecher--transfer-semantik"></a>
 ## 12. Text-Notizbücher & Transfer-Semantik
 
-- **Standard-Postfach**: Einträge ohne Markierung landen in `notebooks/inbox.txt`.
-- **Ziel-Routing**: Das Anhängen von `#NB: <Themenname>` leitet den Eintrag nach `notebooks/<Themenname>.txt`.
-- **Atomare Überführung**: Der Aufruf von `transfer_marked_entries()` extrahiert alle markierten Notizen, vergibt eine stabile Kennung `#LLM-NOTE-ID: <hash>`, fügt sie an die Zieldatei an und schreibt die Quelldatei atomar neu.
-- **Mehrprozess-Sicherheit**: Zugriffskonflikte werden über die Kontrolldatei `.llm-note.lock` im Notizbuch-Verzeichnis verhindert.
+Ohne Angabe eines Notizbuchs schreibt `FileNotebookStore().write()` nach `notebooks/Notizblock.txt`. Das gilt auch für markierte Einträge. Die Kommandozeile schreibt in SQLite.
+
+Schreibe `#NB: Project Ideas` in eine eigene Zeile. Erst `transfer_marked_entries()` verschiebt den Eintrag nach `notebooks/Project_Ideas.txt`. Leerzeichen werden zu Unterstrichen. Einträge ohne Markierung oder mit dem Quellnotizbuch als Ziel bleiben stehen.
+
+Wenn du ein anderes Quellnotizbuch verwendest, gib seinen Namen bei beiden Aufrufen an.
+
+```python
+from llm_note import FileNotebookStore
+
+books = FileNotebookStore()
+books.write("Notizen\n#NB: Project Ideas", notebook="Drafts")
+books.transfer_marked_entries(notebook="Drafts")
+```
+
+Die erste `#NB:`-Zeile bestimmt das Ziel. Dort bleibt für spätere Übertragungsversuche die Kennung `#LLM-NOTE-ID: <UUID>` erhalten. Die `#NB:`-Zeilen entfallen.
 
 ---
 

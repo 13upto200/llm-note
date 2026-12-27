@@ -117,7 +117,6 @@ graph TD
     end
 
     CLI -->|"Direct command"| NoteStore
-    CLI -->|"File operations"| FileStore
     GUI -->|"HTTP requests"| HTTP
     HTTP -->|"Internal calls"| NoteStore
     PyAPI -->|"In-process API"| NoteStore
@@ -127,7 +126,7 @@ graph TD
 
     NoteStore -->|"ACID queries"| DB
     NoteStore -->|"Localized strings"| I18N
-    FileStore -->|"Atomic file writes"| Notebooks
+    FileStore -->|"Append under .llm-note.lock"| Notebooks
     FileStore -->|"Cross-process lock"| LockFile
 ```
 
@@ -151,7 +150,7 @@ graph TD
 | [VIEW 2: DUAL NOTE ENGINES, SQLITE THOUGHT LOG & FILE INBOX TRANSFERS]                           |
 |  * Structured Thought Log [INV-LOCAL-02]: SQLite NoteStore with ACID transactions (llm-note.db)  |
 |  * Text Inbox Management [INV-LOCAL-03]: Human-readable notebooks/*.txt with #NB: topic routing  |
-|  * Atomic Transfer Engine [INV-LOCAL-05]: Idempotent #LLM-NOTE-ID markers & .llm-note.lock       |
+|  * Retryable Transfers    [INV-LOCAL-05]: Idempotent #LLM-NOTE-ID markers & .llm-note.lock       |
 |  * Deterministic Search: Substring matching without wildcard surprises (bounded limits 0..1000) |
 +--------------------------------------------------------------------------------------------------+
                                                 |
@@ -199,14 +198,14 @@ sequenceDiagram
     NoteStore ->> NoteStore: Insert thought record with timestamp & mood
     NoteStore -->> UserOrAgent: Return Entry(id=1, category="design")
 
-    UserOrAgent ->> FileStore: write("Inbox item - #NB: Project Ideas")
-    FileStore ->> FileStore: Acquire .llm-note.lock & append to inbox.txt
-    FileStore -->> UserOrAgent: Note saved to plain-text inbox
+    UserOrAgent ->> FileStore: write("Notes\n#NB: Project Ideas")
+    FileStore ->> FileStore: Append to Notizblock.txt under .llm-note.lock
+    FileStore -->> UserOrAgent: Saved in the source notebook
 
     UserOrAgent ->> FileStore: transfer_marked_entries()
     FileStore ->> FileStore: Parse #NB: target notebook & assign stable #LLM-NOTE-ID
-    FileStore ->> FileStore: Atomically move entry to target notebook & release lock
-    FileStore -->> UserOrAgent: Transfer complete (0 duplicate risk)
+    FileStore ->> FileStore: Update Project_Ideas.txt, then clean up Notizblock.txt
+    FileStore -->> UserOrAgent: One entry transferred
 
     UserOrAgent ->> Denkarium: Open loopback GUI (http://127.0.0.1:8000/)
     Denkarium ->> NoteStore: GET /api/entries (query SQLite thoughts)
@@ -269,7 +268,7 @@ The items below describe current implementation characteristics based on source.
 - `INV-LOCAL-02`: **SQLite Single-File Storage** — Structured ACID database; the CLI default file is `llm-note.db` and the path is configurable.
 - `INV-LOCAL-03`: **Plain-Text Notebook Inboxes** — Human-readable text inboxes (`notebooks/*.txt`) with `#NB:` categorization.
 - `INV-LOCAL-04`: **Standard Library Only** — Zero third-party runtime dependencies; runs on any standard Python 3.10+ runtime.
-- `INV-LOCAL-05`: **Crash-Safe Atomic Transfers** — Cross-process locking via `.llm-note.lock` and `#LLM-NOTE-ID` idempotency markers.
+- `INV-LOCAL-05` **Transfers can be retried** — The store coordinates access through `.llm-note.lock` and replaces one file at a time. On retry it skips IDs already in the target.
 - `INV-LOCAL-06`: **Loopback-Bound Web GUI** — Denkarium strictly listens on `127.0.0.1`; supports `--no-browser`.
 - `INV-LOCAL-07`: **Multi-Locale I18N** — 6 bundled localization catalogs: EN, DE, ES, ZH, JA, RU.
 - `INV-LOCAL-08`: **Process permissions** — The application does not request elevation and inherits the permissions of the process that launches it.
@@ -379,7 +378,7 @@ matches = notes.search("deterministic")
 for match in matches:
     print(f"Found: {match.content} [{match.category}]")
 
-# 4. Promote a thought to a task
+# 4. Mark the note for a task in SQLite
 notes.promote(entry.id, target="task")
 
 # 5. Coordinate plain-text notebooks
@@ -415,10 +414,21 @@ To save an interim research observation:
 <a id="text-notizbuecher--transfer-semantik"></a>
 ## 12. File-Based Inboxes & Transfer Semantics
 
-- **Inbox Default**: Entries without markers are written to `notebooks/inbox.txt`.
-- **Topic Targeting**: Append `#NB: <Topic Name>` to route an entry to `notebooks/<Topic Name>.txt`.
-- **Atomic Transfer**: Calling `transfer_marked_entries()` extracts all marked entries, assigns an idempotent `#LLM-NOTE-ID: <hash>` marker, appends them to the target topic file, and rewrites the source file atomically.
-- **Concurrency Safety**: Multi-process contention is prevented by an advisory `.llm-note.lock` file in the notebook directory.
+With `FileNotebookStore()`, `write()` appends to `notebooks/Notizblock.txt` unless you name a notebook. This also applies to marked entries. The CLI writes to SQLite.
+
+Put `#NB: Project Ideas` on its own line. Only `transfer_marked_entries()` moves the entry to `notebooks/Project_Ideas.txt`. Spaces become underscores. Unmarked entries and entries targeting the source stay in place.
+
+To use a different source, pass its name to both calls.
+
+```python
+from llm_note import FileNotebookStore
+
+books = FileNotebookStore()
+books.write("Notes\n#NB: Project Ideas", notebook="Drafts")
+books.transfer_marked_entries(notebook="Drafts")
+```
+
+The first `#NB:` line selects the destination. The copy there keeps `#LLM-NOTE-ID: <UUID>` for retries and omits the `#NB:` lines.
 
 ---
 
